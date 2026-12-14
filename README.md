@@ -33,7 +33,18 @@ tests/
   ReqVeri.Infrastructure.Tests/    access rules and storage, against a real PostgreSQL
 ```
 
-## Try it with Docker (easiest)
+## Put it online (Render, free)
+
+`render.yaml` describes a free web service and a free PostgreSQL database.
+
+1. Sign in at https://dashboard.render.com with GitHub.
+2. New > Blueprint, pick this repository (and the branch to deploy).
+3. Enter the Admin email and password when asked, then Apply.
+4. When the deploy finishes, open the `onrender.com` link of the `reqveri` service.
+
+Free limits: the app sleeps after 15 minutes idle (about a minute to wake), and the free database expires after 30 days.
+
+## Try it with Docker
 
 Requirements: Docker Desktop.
 

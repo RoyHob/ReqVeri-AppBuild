@@ -9,6 +9,12 @@ using ReqVeri.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hosts such as Render tell the app which port to listen on through PORT.
+if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 

@@ -15,8 +15,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddReqVeriInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+        var connectionString = ResolveConnectionString(configuration);
 
         // The factory serves the services; the scoped context it also registers serves ASP.NET Core Identity.
         services.AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(connectionString));
@@ -24,6 +23,36 @@ public static class DependencyInjection
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
         return services;
+    }
+
+    /// <summary>
+    /// Uses ConnectionStrings:DefaultConnection, or else a DATABASE_URL in URL form (postgres://user:pass@host:port/db),
+    /// which is what hosts such as Render provide.
+    /// </summary>
+    public static string ResolveConnectionString(IConfiguration configuration)
+    {
+        var url = configuration["DATABASE_URL"];
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            return FromDatabaseUrl(url);
+        }
+        return configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Set ConnectionStrings__DefaultConnection or DATABASE_URL.");
+    }
+
+    public static string FromDatabaseUrl(string url)
+    {
+        var uri = new Uri(url);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.IsDefaultPort || uri.Port <= 0 ? 5432 : uri.Port,
+            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+        };
+        return builder.ConnectionString;
     }
 
     /// <summary>
