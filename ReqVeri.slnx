@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReqVeri.Application/ReqVeri.Application.csproj" />
+    <Project Path="src/ReqVeri.Domain/ReqVeri.Domain.csproj" />
+    <Project Path="src/ReqVeri.Infrastructure/ReqVeri.Infrastructure.csproj" />
+    <Project Path="src/ReqVeri.Web/ReqVeri.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReqVeri.Application.Tests/ReqVeri.Application.Tests.csproj" />
+    <Project Path="tests/ReqVeri.Domain.Tests/ReqVeri.Domain.Tests.csproj" />
+    <Project Path="tests/ReqVeri.Infrastructure.Tests/ReqVeri.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

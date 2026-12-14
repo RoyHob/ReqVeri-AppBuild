@@ -1,0 +1,17 @@
+@page "/admin/audit"
+@attribute [Authorize(Roles = Roles.Admin)]
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+
+<PageTitle>Audit log</PageTitle>
+
+<h1>Audit log</h1>
+<p class="text-muted">The latest 200 events across the platform, newest first.</p>
+<AuditTable Events="events" />
+
+@code {
+    private IReadOnlyList<AuditEvent> events = [];
+
+    protected override async Task OnInitializedAsync() =>
+        events = await Projects.AuditLogAsync(await CurrentUser.GetAsync(), projectId: null);
+}

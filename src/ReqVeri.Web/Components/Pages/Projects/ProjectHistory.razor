@@ -1,0 +1,42 @@
+@page "/projects/{Id:guid}/history"
+@attribute [Authorize]
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+
+<PageTitle>History</PageTitle>
+
+@if (project is null)
+{
+    <h1>Project not found</h1>
+    <p>This project does not exist or you do not have access to it. <a href="projects">Back to projects</a></p>
+}
+else
+{
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="projects">Projects</a></li>
+            <li class="breadcrumb-item"><a href="projects/@Id">@project.Name</a></li>
+            <li class="breadcrumb-item active">History</li>
+        </ol>
+    </nav>
+    <h1>History</h1>
+    <p class="text-muted">Every change, check, and Admin view of this project, newest first.</p>
+    <AuditTable Events="events" />
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ProjectView? project;
+    private IReadOnlyList<AuditEvent> events = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = await CurrentUser.GetAsync();
+        project = await Projects.GetAsync(user, Id);
+        if (project is not null)
+        {
+            events = await Projects.AuditLogAsync(user, Id);
+        }
+    }
+}

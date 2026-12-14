@@ -1,0 +1,102 @@
+@page "/projects"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Projects</PageTitle>
+
+<h1>@(user?.IsAdmin == true ? "All projects" : "My projects")</h1>
+
+@if (user is null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    @if (!user.IsAdmin)
+    {
+        <form class="row g-2 align-items-end mb-4" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+            <div class="col-sm-6">
+                <label class="form-label" for="new-name">New application</label>
+                <input id="new-name" class="form-control" placeholder="For example: Branch ordering portal" maxlength="200" @bind="newName" @bind:event="oninput" />
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary" type="submit" disabled="@string.IsNullOrWhiteSpace(newName)">Create project</button>
+            </div>
+            @if (error is not null)
+            {
+                <div class="col-12 text-danger">@error</div>
+            }
+        </form>
+    }
+    else
+    {
+        <p class="text-muted">As an Admin you can open any project read-only. Every time you open one it is recorded in the audit log.</p>
+    }
+
+    @if (projects.Count == 0)
+    {
+        <p>@(user.IsAdmin ? "No client has created a project yet." : "You have no projects yet. Name your application above to start.")</p>
+    }
+    else
+    {
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Application</th>
+                    @if (user.IsAdmin)
+                    {
+                        <th>Client</th>
+                    }
+                    <th>BRD version</th>
+                    <th>Status</th>
+                    <th>Last change</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in projects)
+                {
+                    <tr>
+                        <td><a href="projects/@p.Id">@p.Name</a></td>
+                        @if (user.IsAdmin)
+                        {
+                            <td>@p.OwnerEmail</td>
+                        }
+                        <td>@p.VersionNumber</td>
+                        <td>@p.State</td>
+                        <td>@p.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private CurrentUser? user;
+    private IReadOnlyList<ProjectSummary> projects = [];
+    private string newName = "";
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await CurrentUser.GetAsync();
+        projects = await Projects.ListAsync(user);
+    }
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        try
+        {
+            var id = await Projects.CreateAsync(user!, newName);
+            Nav.NavigateTo($"projects/{id}");
+        }
+        catch (Exception ex) when (ex is ArgumentException or ProjectAccessDeniedException)
+        {
+            error = ex.Message;
+        }
+    }
+}

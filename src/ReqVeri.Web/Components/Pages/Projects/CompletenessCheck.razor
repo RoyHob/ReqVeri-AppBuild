@@ -1,0 +1,138 @@
+@page "/projects/{Id:guid}/check"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+
+<PageTitle>Completeness check</PageTitle>
+
+@if (loaded && project is null)
+{
+    <h1>Project not found</h1>
+    <p>This project does not exist or you do not have access to it. <a href="projects">Back to projects</a></p>
+}
+else if (project is not null)
+{
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="projects">Projects</a></li>
+            <li class="breadcrumb-item"><a href="projects/@Id">@project.Name</a></li>
+            <li class="breadcrumb-item active">Completeness check</li>
+        </ol>
+    </nav>
+
+    <h1>Completeness check</h1>
+    <p class="text-muted">
+        Your requirements move to the technical design only when all 22 gates pass. A gate never passes by exception:
+        each one tells you what is still missing.
+    </p>
+
+    <button class="btn btn-primary mb-3" disabled="@running" @onclick="RunAsync">@(report is null ? "Run the check" : "Run again")</button>
+
+    @if (report is not null)
+    {
+        <div class="alert @(report.AllPassed ? "alert-success" : "alert-warning")">
+            <strong>@report.PassedCount of @report.Results.Count gates passed.</strong>
+            @if (!report.AllPassed)
+            {
+                <span> Fix the findings below, then run the check again.</span>
+            }
+            @if (awaitingAi > 0)
+            {
+                <div class="small mt-1">
+                    @awaitingAi gate@(awaitingAi == 1 ? "" : "s") passed the structural check and now need the AI content review,
+                    which arrives in a later release. They do not count as passed until then.
+                </div>
+            }
+        </div>
+
+        <table class="table align-top">
+            <thead>
+                <tr><th style="width:3rem">#</th><th>Gate</th><th style="width:11rem">Result</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in report.Results)
+                {
+                    <tr>
+                        <td>@r.Gate.Number</td>
+                        <td>
+                            <div>@r.Gate.Title</div>
+                            @if (r.Findings.Count > 0)
+                            {
+                                <ul class="small mb-0 mt-1">
+                                    @foreach (var finding in r.Findings)
+                                    {
+                                        <li>@finding</li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                        <td><span class="badge @Badge(r.Status)">@Label(r.Status)</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (report.Assumptions.Count > 0)
+        {
+            <h2 class="h5">Assumptions recorded</h2>
+            <p class="text-muted small">You answered these with "unknown" or "you decide". They count as answered, and we will propose a value for each one.</p>
+            <ul>
+                @foreach (var a in report.Assumptions)
+                {
+                    <li>Section @a.Section: @a.Where</li>
+                }
+            </ul>
+        }
+    }
+}
+else
+{
+    <p>Loading...</p>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ProjectView? project;
+    private CompletenessReport? report;
+    private bool loaded;
+    private bool running;
+    private int awaitingAi;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        project = await Projects.GetAsync(await CurrentUser.GetAsync(), Id);
+        loaded = true;
+    }
+
+    private async Task RunAsync()
+    {
+        running = true;
+        try
+        {
+            report = await Projects.RunCheckAsync(await CurrentUser.GetAsync(), Id);
+            awaitingAi = report.Results.Count(r => r.Status == GateStatus.AwaitingAiReview);
+        }
+        finally
+        {
+            running = false;
+        }
+    }
+
+    private static string Badge(GateStatus status) => status switch
+    {
+        GateStatus.Passed => "text-bg-success",
+        GateStatus.Failed => "text-bg-danger",
+        GateStatus.AwaitingAiReview => "text-bg-info",
+        _ => "text-bg-secondary",
+    };
+
+    private static string Label(GateStatus status) => status switch
+    {
+        GateStatus.Passed => "Passed",
+        GateStatus.Failed => "Not passed",
+        GateStatus.AwaitingAiReview => "Awaiting AI review",
+        _ => "Not available yet",
+    };
+}

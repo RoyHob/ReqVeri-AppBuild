@@ -1,0 +1,78 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = Roles.Admin)]
+@rendermode InteractiveServer
+@using ReqVeri.Application.Users
+@inject IUserAdminService UserAdmin
+@inject CurrentUserAccessor CurrentUser
+
+<PageTitle>Users</PageTitle>
+
+<h1>Users</h1>
+<p class="text-muted">Deactivating an account blocks sign-in and keeps the person's projects and history.</p>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<table class="table align-middle">
+    <thead>
+        <tr><th>Email</th><th>Role</th><th>Email confirmed</th><th>Projects</th><th>Joined</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var u in users)
+        {
+            <tr>
+                <td>@u.Email</td>
+                <td>@u.Role</td>
+                <td>@(u.EmailConfirmed ? "Yes" : "No")</td>
+                <td>@u.ProjectCount</td>
+                <td>@u.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+                <td><span class="badge @(u.Active ? "text-bg-success" : "text-bg-secondary")">@(u.Active ? "Active" : "Deactivated")</span></td>
+                <td>
+                    @if (u.Id != me?.Id)
+                    {
+                        @if (u.Active)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => DeactivateAsync(u)">Deactivate</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => ReactivateAsync(u)">Reactivate</button>
+                        }
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private CurrentUser? me;
+    private IReadOnlyList<UserSummary> users = [];
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        me = await CurrentUser.GetAsync();
+        users = await UserAdmin.ListAsync(me);
+    }
+
+    private async Task DeactivateAsync(UserSummary u) => await RunAsync(() => UserAdmin.DeactivateAsync(me!, u.Id));
+
+    private async Task ReactivateAsync(UserSummary u) => await RunAsync(() => UserAdmin.ReactivateAsync(me!, u.Id));
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        error = null;
+        try
+        {
+            await action();
+            users = await UserAdmin.ListAsync(me!);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or ProjectAccessDeniedException)
+        {
+            error = ex.Message;
+        }
+    }
+}
