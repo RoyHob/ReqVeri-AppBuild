@@ -33,7 +33,19 @@ tests/
   ReqVeri.Infrastructure.Tests/    access rules and storage, against a real PostgreSQL
 ```
 
-## Run locally
+## Try it with Docker (easiest)
+
+Requirements: Docker Desktop.
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080. Sign in as the local Admin (`admin@local.test` / `Admin-local-123`, or set
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` before starting), or choose "Create account" to sign up as a Client.
+These demo passwords are for your own computer only. Data is kept in a Docker volume; `docker compose down -v` deletes it.
+
+## Run locally without Docker
 
 Requirements: .NET 10 SDK and PostgreSQL 14 or later.
 

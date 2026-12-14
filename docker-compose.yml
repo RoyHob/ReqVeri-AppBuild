@@ -1,0 +1,32 @@
+# Local trial: `docker compose up --build`, then open http://localhost:8080
+# Sign in as the Admin below, or create a Client account with "Create account".
+# For local use only: the passwords here are demo values, not for a server.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: reqveri
+      POSTGRES_PASSWORD: reqveri-local
+      POSTGRES_DB: reqveri
+    volumes:
+      - reqveri-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reqveri"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Database=reqveri;Username=reqveri;Password=reqveri-local
+      Database__MigrateOnStartup: "true"
+      SeedAdmin__Email: ${ADMIN_EMAIL:-admin@local.test}
+      SeedAdmin__Password: ${ADMIN_PASSWORD:-Admin-local-123}
+
+volumes:
+  reqveri-data:
