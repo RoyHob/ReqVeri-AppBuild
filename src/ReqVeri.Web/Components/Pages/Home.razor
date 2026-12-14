@@ -1,0 +1,23 @@
+@page "/"
+
+<PageTitle>Application Builder</PageTitle>
+
+<h1>Application Builder</h1>
+
+<p class="lead">Describe the application you need. We check that your requirements are complete before anything is built.</p>
+
+<ol>
+    <li>Answer the business requirements questionnaire, section by section.</li>
+    <li>Run the completeness check. All 22 gates must pass; the check tells you exactly what is missing.</li>
+    <li>Sign off your requirements. Only then do we move on to the technical design.</li>
+</ol>
+
+<AuthorizeView>
+    <Authorized>
+        <a class="btn btn-primary" href="projects">Go to projects</a>
+    </Authorized>
+    <NotAuthorized>
+        <a class="btn btn-primary" href="Account/Register">Create an account</a>
+        <a class="btn btn-outline-secondary ms-2" href="Account/Login">Sign in</a>
+    </NotAuthorized>
+</AuthorizeView>

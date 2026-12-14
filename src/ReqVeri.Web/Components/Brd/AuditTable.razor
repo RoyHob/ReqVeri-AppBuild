@@ -1,0 +1,32 @@
+@if (Events.Count == 0)
+{
+    <p class="text-muted">Nothing recorded yet.</p>
+}
+else
+{
+    <table class="table table-sm align-top">
+        <thead>
+            <tr>
+                <th style="width:10rem">When</th>
+                <th style="width:14rem">Who</th>
+                <th style="width:10rem">Action</th>
+                <th>Detail</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in Events)
+            {
+                <tr>
+                    <td>@e.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@e.ActorEmail</td>
+                    <td><code>@e.Action</code></td>
+                    <td style="white-space:pre-line">@e.Detail</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AuditEvent> Events { get; set; } = [];
+}

@@ -1,0 +1,105 @@
+@page "/projects/{Id:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+
+<PageTitle>@(project?.Name ?? "Project")</PageTitle>
+
+@if (loaded && project is null)
+{
+    <h1>Project not found</h1>
+    <p>This project does not exist or you do not have access to it. <a href="projects">Back to projects</a></p>
+}
+else if (project is not null)
+{
+    <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="projects">Projects</a></li><li class="breadcrumb-item active">@project.Name</li></ol></nav>
+
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+        @if (renaming)
+        {
+            <input class="form-control w-auto" maxlength="200" @bind="newName" aria-label="Project name" />
+            <button class="btn btn-sm btn-primary" @onclick="RenameAsync">Save name</button>
+            <button class="btn btn-sm btn-link" @onclick="() => renaming = false">Cancel</button>
+        }
+        else
+        {
+            <h1 class="mb-0">@project.Name</h1>
+            @if (project.CanEdit)
+            {
+                <button class="btn btn-sm btn-link" @onclick="StartRename">Rename</button>
+            }
+        }
+    </div>
+    <p class="text-muted">
+        BRD version @project.VersionNumber · @project.State
+        @if (!project.CanEdit)
+        {
+            <span> · read-only (owner: @project.OwnerEmail)</span>
+        }
+    </p>
+    @if (error is not null)
+    {
+        <div class="alert alert-danger">@error</div>
+    }
+
+    <div class="d-flex gap-2 mb-4">
+        <a class="btn btn-primary" href="projects/@Id/check">Completeness check</a>
+        <a class="btn btn-outline-secondary" href="projects/@Id/history">History</a>
+    </div>
+
+    <h2 class="h4">Business requirements</h2>
+    <p class="text-muted">Answer every section. Write "unknown" or "you decide" where you are unsure; it is recorded as an assumption.</p>
+    <div class="list-group">
+        @foreach (var sec in BrdTemplate.Sections)
+        {
+            var progress = SectionProgress.For(sec, project.Document);
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="projects/@Id/sections/@sec.Number">
+                <span>@sec.Number. @sec.Title</span>
+                <span class="badge @(progress.Complete ? "text-bg-success" : "text-bg-light border")">@progress.Answered / @progress.Total</span>
+            </a>
+        }
+    </div>
+}
+else
+{
+    <p>Loading...</p>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ProjectView? project;
+    private bool loaded;
+    private bool renaming;
+    private string newName = "";
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        project = await Projects.GetAsync(await CurrentUser.GetAsync(), Id);
+        loaded = true;
+    }
+
+    private void StartRename()
+    {
+        newName = project!.Name;
+        renaming = true;
+    }
+
+    private async Task RenameAsync()
+    {
+        error = null;
+        try
+        {
+            var user = await CurrentUser.GetAsync();
+            await Projects.RenameAsync(user, Id, newName);
+            project = await Projects.GetAsync(user, Id);
+            renaming = false;
+        }
+        catch (Exception ex) when (ex is ArgumentException or ProjectAccessDeniedException)
+        {
+            error = ex.Message;
+        }
+    }
+}

@@ -1,0 +1,133 @@
+@page "/projects/{Id:guid}/sections/{Number:int}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject IProjectService Projects
+@inject CurrentUserAccessor CurrentUser
+@inject NavigationManager Nav
+@implements IDisposable
+
+<PageTitle>@(current is null ? "Section" : $"{current.Number}. {current.Title}")</PageTitle>
+
+@if (loaded && (project is null || current is null))
+{
+    <h1>Section not found</h1>
+    <p>This section or project does not exist, or you do not have access to it. <a href="projects">Back to projects</a></p>
+}
+else if (project is not null && current is not null && draft is not null)
+{
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="projects">Projects</a></li>
+            <li class="breadcrumb-item"><a href="projects/@Id">@project.Name</a></li>
+            <li class="breadcrumb-item active">Section @current.Number</li>
+        </ol>
+    </nav>
+
+    <h1>@current.Number. @current.Title</h1>
+    <p class="text-muted">@current.Guidance</p>
+
+    @if (!project.CanEdit)
+    {
+        <div class="alert alert-secondary">Read-only. Only the project's owner can change a draft BRD.</div>
+    }
+
+    <SectionForm Section="current" Document="draft" ReadOnly="!project.CanEdit" OnChanged="() => dirty = true" />
+
+    <div class="sticky-bottom bg-body border-top py-3 d-flex flex-wrap gap-2 align-items-center">
+        @if (project.CanEdit)
+        {
+            <button class="btn btn-primary" disabled="@(!dirty || saving)" @onclick="() => SaveAsync(null)">Save</button>
+            @if (NextSection is { } next)
+            {
+                <button class="btn btn-outline-primary" disabled="@saving" @onclick="() => SaveAsync(next)">Save and go to section @next</button>
+            }
+            <span class="small @(dirty ? "text-warning-emphasis" : "text-muted")">@(dirty ? "Unsaved changes" : status)</span>
+        }
+        else if (NextSection is { } next)
+        {
+            <a class="btn btn-outline-secondary" href="projects/@Id/sections/@next">Section @next</a>
+        }
+        @if (error is not null)
+        {
+            <span class="text-danger">@error</span>
+        }
+    </div>
+}
+else
+{
+    <p>Loading...</p>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [Parameter] public int Number { get; set; }
+
+    private ProjectView? project;
+    private SectionDef? current;
+    private BrdDocument? draft;
+    private bool loaded;
+    private bool dirty;
+    private bool saving;
+    private string status = "All changes saved";
+    private string? error;
+    private IDisposable? navigationLock;
+
+    private int? NextSection => BrdTemplate.FindSection(Number + 1)?.Number;
+
+    protected override void OnInitialized()
+    {
+        // Warn before leaving the page with unsaved answers.
+        navigationLock = Nav.RegisterLocationChangingHandler(ctx =>
+        {
+            if (dirty && !saving)
+            {
+                error = "You have unsaved changes. Save them, or reload the page to discard them.";
+                ctx.PreventNavigation();
+                StateHasChanged();
+            }
+            return ValueTask.CompletedTask;
+        });
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        current = BrdTemplate.FindSection(Number);
+        project = await Projects.GetAsync(await CurrentUser.GetAsync(), Id);
+        draft = project?.Document.Clone();
+        dirty = false;
+        error = null;
+        status = "All changes saved";
+        loaded = true;
+    }
+
+    private async Task SaveAsync(int? goTo)
+    {
+        error = null;
+        saving = true;
+        try
+        {
+            var user = await CurrentUser.GetAsync();
+            if (dirty)
+            {
+                await Projects.SaveDocumentAsync(user, Id, draft!, $"Section {Number} saved");
+                dirty = false;
+                status = $"Saved at {DateTime.Now:HH:mm}";
+            }
+            if (goTo is { } next)
+            {
+                Nav.NavigateTo($"projects/{Id}/sections/{next}");
+            }
+        }
+        catch (Exception ex) when (ex is ProjectAccessDeniedException or InvalidOperationException)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    public void Dispose() => navigationLock?.Dispose();
+}
